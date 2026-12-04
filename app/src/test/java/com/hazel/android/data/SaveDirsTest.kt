@@ -25,8 +25,8 @@ class SaveDirsTest {
         assertEquals(dirs.video, dirs.of(isVideo = true))
         assertEquals("Music", dirs.labelOf(isVideo = false))
         assertEquals("content://v", dirs.labelOf(isVideo = true))
-        assertEquals("Download/Hazel/Video", SaveDirs().labelOf(isVideo = true))
-        assertEquals("Download/Hazel/Audio", SaveDirs().labelOf(isVideo = false))
+        assertEquals("Download/Hazel Preview/Video", SaveDirs().labelOf(isVideo = true))
+        assertEquals("Download/Hazel Preview/Audio", SaveDirs().labelOf(isVideo = false))
     }
 
     @Test

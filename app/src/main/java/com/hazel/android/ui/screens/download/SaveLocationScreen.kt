@@ -118,7 +118,7 @@ internal fun SaveLocationScreen(
     body: String? = null,
     internalPath: String = StoragePaths.downloadsDisplay(isAudio = !isVideo),
     internalFolder: () -> File = { StoragePaths.finalDownloads(isAudio = !isVideo) },
-    cardFolder: String = "Hazel/" + SdCards.kindFolderName(isVideo),
+    cardFolder: String = (StoragePaths.PUBLIC_FOLDER + "/") + SdCards.kindFolderName(isVideo),
     /** Whether a picked folder can still be saved into. Blocking; run off the main thread. */
     usable: (Context, String) -> Boolean = FolderCheck::usable,
     /** Where the blocking folder and storage checks run; tests pass one that runs them in place. */

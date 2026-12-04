@@ -376,6 +376,10 @@ object HazelUpdater {
      * Uses resilient Atom feed fallback so it is immune to GitHub API 403 rate limits.
      */
     suspend fun latestReleaseResult(channel: Channel): CheckResult = withContext(Dispatchers.IO) {
+        // A side-by-side package cannot install updates intended for upstream Hazel.
+        if (BuildConfig.APPLICATION_ID != "com.hazel.android") {
+            return@withContext CheckResult.NoReleaseFound
+        }
         if (isFdroid()) {
             if (channel != Channel.STABLE) {
                 return@withContext CheckResult.NoReleaseFound

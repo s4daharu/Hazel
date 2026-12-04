@@ -1,6 +1,7 @@
 package com.hazel.android.util
 
 import android.content.Context
+import com.hazel.android.BuildConfig
 import android.os.Environment
 import java.io.File
 
@@ -55,27 +56,29 @@ object StoragePaths {
     val finalDownloads: File
         get() = File(
             Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-            "Hazel"
+            PUBLIC_FOLDER
         )
 
     /** Where one kind lands by default: Download/Hazel/Audio or Download/Hazel/Video. */
     fun finalDownloads(isAudio: Boolean): File =
         File(finalDownloads, if (isAudio) "Audio" else "Video")
 
+    const val PUBLIC_FOLDER = BuildConfig.PUBLIC_FOLDER
+
     // ── Display paths (shown in UI) ──
 
-    const val DOWNLOADS_DISPLAY = "Download/Hazel"
-    const val DOWNLOADS_VIDEO_DISPLAY = "Download/Hazel/Video"
-    const val DOWNLOADS_AUDIO_DISPLAY = "Download/Hazel/Audio"
-    const val DOWNLOADS_GALLERY_DISPLAY = "Download/Hazel/Gallery"
+    const val DOWNLOADS_DISPLAY = "Download/$PUBLIC_FOLDER"
+    const val DOWNLOADS_VIDEO_DISPLAY = "Download/$PUBLIC_FOLDER/Video"
+    const val DOWNLOADS_AUDIO_DISPLAY = "Download/$PUBLIC_FOLDER/Audio"
+    const val DOWNLOADS_GALLERY_DISPLAY = "Download/$PUBLIC_FOLDER/Gallery"
 
     // ── MediaStore relative paths (used for ContentValues) ──
 
-    /** Relative path for MediaStore.Downloads: "Download/Hazel" */
-    const val DOWNLOAD_RELATIVE_PATH = "Download/Hazel"
-    const val DOWNLOAD_VIDEO_RELATIVE_PATH = "Download/Hazel/Video"
-    const val DOWNLOAD_AUDIO_RELATIVE_PATH = "Download/Hazel/Audio"
-    const val DOWNLOAD_GALLERY_RELATIVE_PATH = "Download/Hazel/Gallery"
+    /** Relative path for MediaStore.Downloads: "Download/$PUBLIC_FOLDER" */
+    const val DOWNLOAD_RELATIVE_PATH = "Download/$PUBLIC_FOLDER"
+    const val DOWNLOAD_VIDEO_RELATIVE_PATH = "Download/$PUBLIC_FOLDER/Video"
+    const val DOWNLOAD_AUDIO_RELATIVE_PATH = "Download/$PUBLIC_FOLDER/Audio"
+    const val DOWNLOAD_GALLERY_RELATIVE_PATH = "Download/$PUBLIC_FOLDER/Gallery"
 
     /**
      * Where a download lands when the user has not picked a folder: audio and video are kept

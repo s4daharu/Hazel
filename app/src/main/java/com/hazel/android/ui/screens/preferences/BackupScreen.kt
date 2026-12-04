@@ -1,5 +1,6 @@
 package com.hazel.android.ui.screens.preferences
 
+import com.hazel.android.util.StoragePaths
 import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.filled.ErrorOutline
 import com.hazel.android.ui.components.AlertDialog
@@ -74,7 +75,7 @@ import com.hazel.android.ui.screens.download.SaveLocationScreen
 private enum class BackupDialog { BACKUP, SCHEDULE, KEEP, INCLUDE, FOLDER }
 
 private const val BACKUP_CARD_SUBFOLDER = "Backups"
-private const val BACKUP_CARD_FOLDER = "Hazel/$BACKUP_CARD_SUBFOLDER"
+private const val BACKUP_CARD_FOLDER = StoragePaths.PUBLIC_FOLDER + "/$BACKUP_CARD_SUBFOLDER"
 
 /** Backs up the app's data, lists what is saved, and backs up by itself before updates. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

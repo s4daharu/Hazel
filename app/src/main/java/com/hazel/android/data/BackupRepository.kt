@@ -107,7 +107,7 @@ object BackupRepository {
 
     private const val FORMAT = "hazel-backup"
     internal const val FORMAT_VERSION = 1
-    private const val DEFAULT_FOLDER = "Download/Hazel/Backups"
+    private const val DEFAULT_FOLDER = com.hazel.android.util.StoragePaths.DOWNLOAD_RELATIVE_PATH + "/Backups"
     internal const val AUTO_PREFIX = "hazel_auto_backup_"
     private const val MANUAL_PREFIX = "hazel_backup_"
     const val DEFAULT_FOLDER_LABEL = DEFAULT_FOLDER

@@ -179,18 +179,10 @@ class UpdaterTest {
         assertEquals("1.0.9", suggested)
     }
 
-    // 7. Live Resilient Resolution Tests (Rate-Limit Proof) 
-
     @Test
-    fun `HazelUpdater latestReleaseResult succeeds for Stable channel even under GitHub API rate limit`() = kotlinx.coroutines.runBlocking {
-        val result = HazelUpdater.latestReleaseResult(HazelUpdater.Channel.STABLE)
-        assertTrue("Expected Success but got $result", result is HazelUpdater.CheckResult.Success)
-        val info = (result as HazelUpdater.CheckResult.Success).info
-        assertTrue("Version should match semver format", info.version.matches(Regex("""\d+\.\d+\.\d+.*""")))
-        if (HazelUpdater.isFdroid()) {
-            assertEquals(HazelUpdater.FDROID_PACKAGE_URL, info.downloadUrl)
-        } else {
-            assertTrue(info.downloadUrl.endsWith(".apk"))
+    fun `preview does not offer incompatible upstream updates`() = kotlinx.coroutines.runBlocking {
+        for (channel in HazelUpdater.Channel.entries) {
+            assertEquals(HazelUpdater.CheckResult.NoReleaseFound, HazelUpdater.latestReleaseResult(channel))
         }
     }
 

@@ -1,5 +1,6 @@
 package com.hazel.android.ui.screens.preferences
 
+import com.hazel.android.util.StoragePaths
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -122,7 +123,7 @@ fun StorageLocationsScreen(onBack: () -> Unit) {
             onDismiss = { dirDialogFor = null },
             internalPath = kind.display,
             internalFolder = { kind.builtInFolder() },
-            cardFolder = "Hazel/" + kind.folderName
+            cardFolder = (StoragePaths.PUBLIC_FOLDER + "/") + kind.folderName
         )
     }
 }

@@ -158,7 +158,7 @@ val abiVersionCodes = mapOf(
 // Whether to package one APK per architecture. On by default, since that is what a release
 // publishes, and turned off for a build that only has to prove the code compiles.
 val splitAbi: Boolean =
-    (project.findProperty("SPLIT_ABI") as String?)?.toBooleanStrictOrNull() ?: true
+    false // This fork preview packages a single ARM64 APK.
 
 // The word that goes in the APK name next to the version. Debug builds override this,
 // because there the build type says more than the version does.
@@ -181,7 +181,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.hazel.android"
+        applicationId = "com.hazel.android.multiselect"
         minSdk = 24
         targetSdk = 35
 
@@ -189,13 +189,14 @@ android {
         // the universal APK keeps and what a build with the splits turned off reports;
         // every per-architecture output replaces it further down.
         versionCode = 20320990
-        versionName = "2.3.20"
+        versionName = "2.3.20-multiselect.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {
-            abiFilters += listOf("x86", "x86_64", "armeabi-v7a", "arm64-v8a")
+            abiFilters += listOf("arm64-v8a")
         }
 
+        buildConfigField("String", "PUBLIC_FOLDER", "\"Hazel Preview\"")
         buildConfigField("String", "HAZEL_CHANNEL", "\"${channelBuild?.channel ?: "stable"}\"")
         buildConfigField("String", "BUILD_COMMIT", "\"$buildCommit\"")
         buildConfigField("String", "BUILD_DATE", "\"$buildDate\"")

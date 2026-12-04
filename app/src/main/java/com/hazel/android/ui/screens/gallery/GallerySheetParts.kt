@@ -1,5 +1,6 @@
 package com.hazel.android.ui.screens.gallery
 
+import com.hazel.android.util.StoragePaths
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.material.icons.Icons
@@ -138,7 +139,7 @@ internal fun GallerySaveLocation(
         onDismiss = onDismiss,
         internalPath = kind.display,
         internalFolder = { kind.builtInFolder() },
-        cardFolder = "Hazel/" + kind.folderName
+        cardFolder = (StoragePaths.PUBLIC_FOLDER + "/") + kind.folderName
     )
 }
 

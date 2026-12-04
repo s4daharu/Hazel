@@ -1,5 +1,6 @@
 package com.hazel.android.ui.screens.download
 
+import com.hazel.android.util.StoragePaths
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -124,7 +125,7 @@ private fun rememberFolderPicker(
                     if (kindFolder == null) {
                         val message = app.getString(
                             R.string.save_location_error_card_folder,
-                            "Hazel/" + forFolder
+                            (StoragePaths.PUBLIC_FOLDER + "/") + forFolder
                         )
                         withContext(Dispatchers.Main) { problem = message }
                     }

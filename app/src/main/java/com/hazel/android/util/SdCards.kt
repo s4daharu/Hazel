@@ -178,7 +178,7 @@ object SdCards {
     fun hazelFolderIn(context: Context, treeUri: Uri, name: String): Uri? = runCatching {
         val rootId = DocumentsContract.getTreeDocumentId(treeUri)
         if (!isVolumeRoot(rootId)) return treeUri
-        val hazel = childFolder(context, treeUri, rootId, "Hazel") ?: return null
+        val hazel = childFolder(context, treeUri, rootId, StoragePaths.PUBLIC_FOLDER) ?: return null
         childFolder(context, treeUri, DocumentsContract.getDocumentId(hazel), name)
     }.getOrNull()
 

@@ -1,5 +1,6 @@
 package com.hazel.android.ui.screens.preferences
 
+import com.hazel.android.util.StoragePaths
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -255,7 +256,7 @@ fun GallerySettingsScreen(onBack: () -> Unit, onOpenCookies: () -> Unit, onOpenP
             onDismiss = { folderOpen = false },
             internalPath = kind.display,
             internalFolder = { kind.builtInFolder() },
-            cardFolder = "Hazel/" + kind.folderName
+            cardFolder = (StoragePaths.PUBLIC_FOLDER + "/") + kind.folderName
         )
     }
 
