@@ -337,6 +337,10 @@ class BatchDownloadState {
         selected = selectableUrls()
     }
 
+    fun clearSelection() {
+        selected = emptySet()
+    }
+
     fun invertSelection() {
         selected = selectableUrls() - selected
     }

@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.Cookie
@@ -378,6 +379,16 @@ internal fun GalleryPostSheet(
                                 onClick = {
                                     listMenuOpen = false
                                     selected = shownIndexes
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.batch_menu_select_none)) },
+                                icon = Icons.Filled.Clear,
+                                tone = MenuTone.Neutral,
+                                enabled = visibleSelection.isNotEmpty(),
+                                onClick = {
+                                    listMenuOpen = false
+                                    selected = emptySet()
                                 }
                             )
                             DropdownMenuItem(

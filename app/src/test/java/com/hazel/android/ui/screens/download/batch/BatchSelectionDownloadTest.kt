@@ -4,6 +4,7 @@ import com.hazel.android.download.MediaInfo
 import com.hazel.android.download.MediaProbe
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * The playlist sheet once said "1 selected" and then downloaded every link in the list.
@@ -62,6 +63,20 @@ class BatchSelectionDownloadTest {
         assertEquals(emptyList(), state.plans)
         state.endSelection()
         assertEquals(links.map { it.url }, state.plans.map { it.info.url })
+    }
+
+    @Test
+    fun `select none clears plans without leaving filtered selection mode`() {
+        val state = state()
+        state.startSelection()
+        state.setSelectionScope(setOf(links[1].url, links[3].url))
+        state.selectAll()
+        state.clearSelection()
+        assertTrue(state.selectionMode)
+        assertEquals(emptyList(), state.plans)
+        assertEquals(links, state.results)
+        state.selectAll()
+        assertEquals(listOf(links[1].url, links[3].url), state.plans.map { it.info.url })
     }
 
     @Test

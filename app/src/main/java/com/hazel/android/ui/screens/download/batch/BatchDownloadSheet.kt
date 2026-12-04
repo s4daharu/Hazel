@@ -3,6 +3,7 @@ package com.hazel.android.ui.screens.download.batch
 import com.hazel.android.data.SettingsRepository
 import androidx.compose.ui.platform.LocalContext
 import com.hazel.android.ui.components.MenuTone
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Done
@@ -421,6 +422,16 @@ fun BatchDownloadSheet(
                                 onClick = {
                                     listMenuOpen = false
                                     state.selectAll()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.batch_menu_select_none)) },
+                                icon = Icons.Filled.Clear,
+                                tone = MenuTone.Neutral,
+                                enabled = state.selected.isNotEmpty(),
+                                onClick = {
+                                    listMenuOpen = false
+                                    state.clearSelection()
                                 }
                             )
                             DropdownMenuItem(

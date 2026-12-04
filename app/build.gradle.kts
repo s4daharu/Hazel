@@ -188,8 +188,8 @@ android {
         // The release's own code, with the architecture digits left at zero. This is what
         // the universal APK keeps and what a build with the splits turned off reports;
         // every per-architecture output replaces it further down.
-        versionCode = 20320991
-        versionName = "2.3.20-multiselect.2"
+        versionCode = 20320992
+        versionName = "2.3.20-multiselect.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {
