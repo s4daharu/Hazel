@@ -43,6 +43,28 @@ class BatchSelectionDownloadTest {
     }
 
     @Test
+    fun `filtering prunes hidden ticks and bulk actions stay inside the shown links`() {
+        val state = state()
+        state.startSelection(links[0])
+        state.toggle(links[3])
+        state.setSelectionScope(setOf(links[1].url, links[3].url))
+        assertEquals(listOf(links[3].url), state.plans.map { it.info.url })
+        state.toggle(links[0])
+        assertEquals(listOf(links[3].url), state.plans.map { it.info.url })
+        state.invertSelection()
+        assertEquals(listOf(links[1].url), state.plans.map { it.info.url })
+        state.selectAll()
+        assertEquals(listOf(links[1].url, links[3].url), state.plans.map { it.info.url })
+        state.setSelectionScope(null)
+        assertEquals(listOf(links[1].url, links[3].url), state.plans.map { it.info.url })
+        state.setSelectionScope(emptySet())
+        state.selectAll()
+        assertEquals(emptyList(), state.plans)
+        state.endSelection()
+        assertEquals(links.map { it.url }, state.plans.map { it.info.url })
+    }
+
+    @Test
     fun `inverting a selection downloads the other links`() {
         val state = state()
         state.startSelection(links[0])

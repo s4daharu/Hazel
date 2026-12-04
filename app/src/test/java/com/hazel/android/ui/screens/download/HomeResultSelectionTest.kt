@@ -2,6 +2,7 @@ package com.hazel.android.ui.screens.download
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class HomeResultSelectionTest {
     private data class Result(val url: String, val title: String)
@@ -24,4 +25,28 @@ class HomeResultSelectionTest {
         assertEquals(emptyList(), HomeResultSelection.targets(visible, selected, Result::url))
         assertEquals(emptyList(), HomeResultSelection.targets(visible, setOf("a"), Result::url))
     }
+    @Test
+    fun `review does not offer aliases of queued or already listed media`() {
+        val alreadyQueued = Result("https://www.youtube.com/watch?v=abcdefghijk", "Queued")
+        val first = Result("https://youtu.be/lmnopqrstuv", "First")
+        val alias = Result("https://youtube.com/shorts/lmnopqrstuv", "Same result")
+        val other = Result("https://youtu.be/wxyz1234567", "Other")
+        assertEquals(
+            listOf(first, other),
+            HomeResultSelection.available(listOf(alreadyQueued, first, alias, other),
+                listOf("https://youtu.be/abcdefghijk?si=source"), Result::url)
+        )
+    }
+
+    @Test
+    fun `confirmation refuses a stale partial or duplicate batch`() {
+        val first = Result("a", "First")
+        val second = Result("b", "Second")
+        assertEquals(listOf(first, second),
+            HomeResultSelection.confirm(listOf(first, second), setOf("a", "b"), Result::url))
+        assertNull(HomeResultSelection.confirm(listOf(first, second), setOf("a"), Result::url))
+        assertNull(HomeResultSelection.confirm(listOf(first, first), setOf("a"), Result::url))
+        assertNull(HomeResultSelection.confirm(emptyList<Result>(), setOf("a"), Result::url))
+    }
+
 }

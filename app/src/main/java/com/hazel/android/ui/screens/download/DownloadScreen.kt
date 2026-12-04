@@ -503,6 +503,7 @@ fun DownloadScreen(
     }
 
     val statusToast = rememberStatusToastState()
+    val reviewChangedMessage = stringResource(R.string.home_review_selection_changed)
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
 
@@ -1127,7 +1128,8 @@ fun DownloadScreen(
                     pickedResults = pickedResults?.minus(info.url)
                 }
             },
-            onDownload = { plans ->
+            onDownload = download@{ plans ->
+                if (!batchSheetVisible) return@download
                 // A scoped review may lose eligible links while native queue state changes.
                 // Recheck before enqueueing and never substitute the whole result list.
                 val current = if (review == null) plans else {
@@ -1138,9 +1140,13 @@ fun DownloadScreen(
                         HomeResultSelection.targets(latest.homeReviewCandidates(savedUrls), reviewUrls.orEmpty(), MediaInfo::url)
                             .mapTo(mutableSetOf()) { it.url }
                     }
-                    HomeResultSelection.targets(plans, links) { it.info.url }
+                    HomeResultSelection.confirm(plans, links) { it.info.url }
                 }
-                if (current.isNotEmpty()) {
+                if (current == null) {
+                    // Do not silently enqueue only part of what the user last saw in review.
+                    closeBatchReview()
+                    statusToast.show(reviewChangedMessage, ok = false)
+                } else if (current.isNotEmpty()) {
                     closeBatchReview()
                     pickedResults = null
                     downloadViewModel.startBatch(context, current, options, saveDirs = saveDirs)
@@ -1155,7 +1161,7 @@ private fun DownloadState.homeReviewCandidates(savedUrls: Set<String>): List<Med
     if (isFetching || searchQuery.isBlank()) return emptyList()
     val unavailable = batch.filter { it.state != BatchState.FAILED }.mapTo(mutableSetOf()) { it.url }
     if (isDownloading) active?.url?.let(unavailable::add)
-    return results.filterNot { it.url in unavailable || it.url in savedUrls }
+    return HomeResultSelection.available(results, unavailable + savedUrls, MediaInfo::url)
 }
 
 /**

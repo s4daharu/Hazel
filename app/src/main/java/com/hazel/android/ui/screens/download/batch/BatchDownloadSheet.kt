@@ -197,7 +197,20 @@ fun BatchDownloadSheet(
     // half sheet, and a partly open sheet would hide the download action.
     val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
 
-    val state = rememberBatchDownloadState(results)
+    // ── Search ──
+    //
+    // The list narrowed to what matches, worked out once per query rather than per row.
+    // Closing the search clears it, so the whole set is back the moment the field goes.
+    var searchOpen by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    val shown = remember(results, query) {
+        val q = query.trim()
+        if (q.isEmpty()) results else results.filter { it.matches(q) }
+    }
+    val visibleSelectionUrls = remember(shown, query) {
+        if (query.isBlank()) null else shown.mapTo(linkedSetOf()) { it.url }
+    }
+    val state = rememberBatchDownloadState(results, visibleSelectionUrls)
     // The set starts from the download settings, and follows them if they change.
     LaunchedEffect(
         options.videoQuality, options.preferredVideoCodec,
@@ -220,16 +233,6 @@ fun BatchDownloadSheet(
     val plans = state.plans
     val totalBytes = state.totalBytes
 
-    // ── Search ──
-    //
-    // The list narrowed to what matches, worked out once per query rather than per row.
-    // Closing the search clears it, so the whole set is back the moment the field goes.
-    var searchOpen by remember { mutableStateOf(false) }
-    var query by remember { mutableStateOf("") }
-    val shown = remember(results, query) {
-        val q = query.trim()
-        if (q.isEmpty()) results else results.filter { it.matches(q) }
-    }
     val closeSearch = {
         query = ""
         searchOpen = false
@@ -343,8 +346,8 @@ fun BatchDownloadSheet(
                     )
                     if (totalBytes > 0) {
                         Spacer(modifier = Modifier.width(12.dp))
-                        // What Download will fetch added up: the ticked links, or the whole
-                        // set when none are ticked. A link whose
+                        // What Download will fetch: the ticked links in selection mode,
+                        // otherwise the whole set. A link whose
                         // formats have not been read yet reports no size, so while any are
                         // outstanding the figure is marked as a floor rather than the total.
                         Text(
@@ -414,6 +417,7 @@ fun BatchDownloadSheet(
                                 text = { Text(stringResource(R.string.batch_menu_select_all)) },
                                 icon = Icons.Filled.SelectAll,
                                 tone = MenuTone.Accent,
+                                enabled = shown.isNotEmpty(),
                                 onClick = {
                                     listMenuOpen = false
                                     state.selectAll()
@@ -423,6 +427,7 @@ fun BatchDownloadSheet(
                                 text = { Text(stringResource(R.string.batch_menu_invert)) },
                                 icon = Icons.Filled.SwapVert,
                                 tone = MenuTone.Info,
+                                enabled = shown.isNotEmpty(),
                                 onClick = {
                                     listMenuOpen = false
                                     state.invertSelection()
@@ -435,7 +440,7 @@ fun BatchDownloadSheet(
                                 enabled = state.selected.isNotEmpty(),
                                 onClick = {
                                     listMenuOpen = false
-                                    results.filter { it.url in state.selected }.forEach(onRemove)
+                                    state.targets.forEach(onRemove)
                                     state.endSelection()
                                 }
                             )
@@ -460,9 +465,9 @@ fun BatchDownloadSheet(
         // A new query starts at the top of what it found.
         LaunchedEffect(query) { if (query.isNotEmpty()) linkListState.scrollToItem(0) }
         val linkList: @Composable (Modifier) -> Unit = { modifier ->
-            if (searchOpen && shown.isEmpty()) {
+            if (shown.isEmpty()) {
                 Text(
-                    stringResource(R.string.batch_search_none),
+                    stringResource(if (results.isEmpty()) R.string.batch_no_links else R.string.batch_search_none),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = SIDE + 4.dp, vertical = 16.dp)

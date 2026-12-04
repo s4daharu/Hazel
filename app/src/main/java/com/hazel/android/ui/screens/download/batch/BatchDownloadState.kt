@@ -206,12 +206,14 @@ class BatchDownloadState {
     // ── Changes from the action bar, which land on [targets] ──
 
     fun setDownloadType(isVideo: Boolean) {
-        videoTab = isVideo
         val scope = targets
+        if (selectionMode && scope.isEmpty()) return
+        pinFormatsOutside(scope)
+        videoTab = isVideo
         if (scope.size == results.size) {
             formatFor = emptyMap()
         } else {
-            applyToTargets { defaultFor(it, isVideo) }
+            applyToTargets(scope) { defaultFor(it, isVideo) }
         }
     }
 
@@ -223,56 +225,60 @@ class BatchDownloadState {
      */
     fun applyAudioLanguage(language: String?) {
         val scope = targets
+        if (selectionMode && scope.isEmpty()) return
+        pinFormatsOutside(scope)
         if (scope.size == results.size) {
-            // The whole set follows the new answer, so the per-link entries that were
-            // overriding it have nothing left to override.
             audioLanguage = language
             languageFor = emptyMap()
         } else {
             languageFor = languageFor + scope.associate { it.url to language }
         }
-        applyToTargets { defaultFor(it, videoTab, language) }
+        applyToTargets(scope) { defaultFor(it, videoTab, language) }
     }
 
     fun setQualityCeiling(height: Int) {
-        maxHeight = height
         val scope = targets
+        if (selectionMode && scope.isEmpty()) return
+        pinFormatsOutside(scope)
+        maxHeight = height
         if (scope.size == results.size) {
             formatFor = emptyMap()
         } else {
-            applyToTargets { it.autoPick(videoTab, height, languageOf(it), videoCodec = videoCodec) }
+            applyToTargets(scope) { it.autoPick(videoTab, height, languageOf(it), videoCodec = videoCodec) }
         }
     }
 
     /** Applies one audio format to every target. Null goes back to best audio. */
     fun chooseAudio(choice: MediaFormat?) {
         val scope = targets
+        if (selectionMode && scope.isEmpty()) return
         if (scope.size == results.size) {
             audioChoice = choice
             formatFor = emptyMap()
         } else {
-            applyToTargets { BatchAudioFormats.pick(it, choice, languageOf(it)) }
+            pinFormatsOutside(scope)
+            applyToTargets(scope) { BatchAudioFormats.pick(it, choice, languageOf(it)) }
         }
     }
 
-    /**
-     * Writes a fresh choice onto every target.
-     *
-     * When only part of the list is ticked, the untouched links are first pinned to what
-     * they are already set to. Without that they would have no entry of their own and
-     * would quietly follow the new batch default, which is the opposite of what ticking a
-     * few links asked for.
-     */
-    private fun applyToTargets(pick: (MediaInfo) -> MediaFormat?) {
+    /** Snapshot unticked formats before changing defaults. Otherwise they inherit the
+     * new type or quality before we have a chance to preserve their original choices. */
+    private fun pinFormatsOutside(scope: List<MediaInfo>) {
+        if (scope.size == results.size) return
+        val pickedUrls = scope.mapTo(hashSetOf()) { it.url }
         val next = formatFor.toMutableMap()
-        val scope = targets
-        if (scope.size != results.size) {
-            results.forEach { info ->
-                if (info.url !in next) next[info.url] = formatOf(info) ?: return@forEach
+        results.forEach { info ->
+            if (info.url !in pickedUrls && info.url !in next) {
+                formatOf(info)?.let { next[info.url] = it }
             }
         }
-        scope.forEach { info -> pick(info)?.let { next[info.url] = it } }
         formatFor = next
+    }
+
+    private fun applyToTargets(scope: List<MediaInfo>, pick: (MediaInfo) -> MediaFormat?) {
+        formatFor = formatFor + scope.mapNotNull { info ->
+            pick(info)?.let { info.url to it }
+        }
     }
 
     // ── Changes from one row ──
@@ -299,7 +305,9 @@ class BatchDownloadState {
 
     fun startSelection(info: MediaInfo? = null) {
         selectionMode = true
-        selected = info?.let { setOf(it.url) } ?: emptySet()
+        selected = info?.url?.takeIf { url ->
+            visibleSelectionUrls?.contains(url) != false && results.any { it.url == url }
+        }?.let(::setOf) ?: emptySet()
     }
 
     fun endSelection() {
@@ -307,16 +315,30 @@ class BatchDownloadState {
         selected = emptySet()
     }
 
+    private var visibleSelectionUrls by mutableStateOf<Set<String>?>(null)
+
+    /** A filtered list cannot tick or act on links the user cannot see. */
+    fun setSelectionScope(visibleUrls: Set<String>?) {
+        if (visibleSelectionUrls == visibleUrls) return
+        visibleSelectionUrls = visibleUrls
+        if (visibleUrls != null) selected = selected.intersect(visibleUrls)
+    }
+
+    private fun selectableUrls(): Set<String> = results.mapNotNullTo(linkedSetOf()) {
+        it.url.takeIf { url -> visibleSelectionUrls?.contains(url) != false }
+    }
+
     fun toggle(info: MediaInfo) {
+        if (visibleSelectionUrls?.contains(info.url) == false || results.none { it.url == info.url }) return
         selected = if (info.url in selected) selected - info.url else selected + info.url
     }
 
     fun selectAll() {
-        selected = results.map { it.url }.toSet()
+        selected = selectableUrls()
     }
 
     fun invertSelection() {
-        selected = results.map { it.url }.toSet() - selected
+        selected = selectableUrls() - selected
     }
 }
 
@@ -328,8 +350,9 @@ class BatchDownloadState {
  * moment earlier and close whatever sheet was open on top.
  */
 @Composable
-fun rememberBatchDownloadState(results: List<MediaInfo>): BatchDownloadState {
+fun rememberBatchDownloadState(results: List<MediaInfo>, visibleSelectionUrls: Set<String>?): BatchDownloadState {
     val state = remember { BatchDownloadState() }
     state.results = results
+    state.setSelectionScope(visibleSelectionUrls)
     return state
 }

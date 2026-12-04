@@ -122,6 +122,7 @@
     <string name="home_select_results">Select results</string>
     <string name="home_select_result_title">Select %1$s</string>
     <string name="home_review_selected_downloads">Review selected downloads</string>
+    <string name="home_review_selection_changed">The download options changed. Review the remaining selection before downloading.</string>
     <string name="download_download_all">Download all</string>
     <string name="download_saved_aside">Your downloads are saved. Find them in the Downloads tab.</string>
     <string name="download_options">Download options</string>
@@ -828,6 +829,7 @@
     <string name="batch_search_hint">Search these links</string>
     <string name="batch_search_close">Close search</string>
     <string name="batch_search_none">No links match</string>
+    <string name="batch_no_links">No links left to download</string>
     <string name="batch_remove_title">Remove this link?</string>
     <string name="batch_remove_body">%1$s will be left out of this download.</string>
     <string name="format_sort_quality">Quality</string>
