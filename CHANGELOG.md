@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- Home search results can be selected together and reviewed as a batch before downloading.
+- Select and review several results at once on Home and in Gallery. Select all and Select none work without leaving selection mode.
 - Batch selection respects the visible search filter and won’t silently queue a partial review if the selection becomes unavailable.
 
 ## [2.3.20] - 2026-12-03
