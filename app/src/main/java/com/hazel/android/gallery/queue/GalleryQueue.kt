@@ -98,10 +98,17 @@ object GalleryQueue {
     @Volatile private var restored = false
 
     /** Adds [request] to the end of the queue and starts the queue if it is idle. */
-    suspend fun add(context: Context, request: GalleryDownloadRequest) {
+    suspend fun add(context: Context, request: GalleryDownloadRequest) = addAll(context, listOf(request))
+
+    /** Appends the approved requests together, before starting the runner or yielding to disk. */
+    suspend fun addAll(context: Context, requests: List<GalleryDownloadRequest>) {
+        if (requests.isEmpty()) return
         val app = context.applicationContext
         restore(app)
-        _jobs.update { list -> if (list.any { it.request.id == request.id }) list else list + Job(request) }
+        _jobs.update { list ->
+            val ids = list.mapTo(mutableSetOf()) { it.request.id }
+            list + requests.filter { ids.add(it.id) }.map(::Job)
+        }
         persist(app)
         start(app)
     }

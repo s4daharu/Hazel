@@ -1,11 +1,24 @@
 package com.hazel.android.ui.screens.download
 
+import com.hazel.android.download.DownloadState
+import com.hazel.android.download.MediaInfo
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class HomeResultSelectionTest {
     private data class Result(val url: String, val title: String)
+
+    @Test
+    fun `playlist and pasted link sets are selectable without a keyword query`() {
+        val first = MediaInfo("https://media.example/first", "First", "", null, 0, emptyList(), emptyList())
+        val second = first.copy(url = "https://media.example/second", title = "Second")
+        val listing = DownloadState(url = "https://media.example/playlist", results = listOf(first, second))
+        assertEquals(listOf(first, second), listing.homeReviewCandidates(emptySet()))
+        assertEquals(listOf(second), listing.homeReviewCandidates(setOf(first.url)))
+        assertEquals(emptyList(), listing.copy(isFetching = true).homeReviewCandidates(emptySet()))
+        assertEquals(emptyList(), listing.copy(results = listOf(first)).homeReviewCandidates(emptySet()))
+    }
 
     @Test
     fun `review keeps only eligible picked URLs once and in visible order`() {

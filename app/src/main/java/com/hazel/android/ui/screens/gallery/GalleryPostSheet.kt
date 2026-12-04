@@ -221,11 +221,16 @@ internal fun GalleryPostSheet(
     val focusManager = LocalFocusManager.current
     val bounds = remember { SearchBounds() }
 
-    // What Download takes: the ticked files, or every file of the chosen kind when none are.
-    val targets = ofKind.filter { selected.isEmpty() || it.index in selected }
+    // Explicit selection never falls back to every file. Filtering also drops hidden ticks.
+    val shownIndexes = remember(shown) { shown.mapTo(mutableSetOf()) { it.index } }
+    val visibleSelection = selected.intersect(shownIndexes)
+    LaunchedEffect(shownIndexes, selecting) {
+        if (selecting) selected = selected.intersect(shownIndexes)
+    }
+    val targets = galleryPostTargets(ofKind, shown, selecting, visibleSelection)
     fun picks(base: GalleryOptions): List<GalleryPick> {
         val (own, shared) = targets.filter { it.index !in videoPicks }.partition { it.index in choices }
-        val whole = shared.size == items.size
+        val whole = !selecting && shared.size == items.size
         return buildList {
             if (shared.isNotEmpty()) add(GalleryPick(if (whole) null else shared.map { it.index }, base))
             own.forEach { file ->
@@ -285,9 +290,12 @@ internal fun GalleryPostSheet(
         val downloadButton: @Composable (Modifier) -> Unit = { modifier ->
             BatchDownloadButton(
                 enabled = options != null && targets.isNotEmpty(),
-                onClick = {
+                onClick = download@{
+                    if (handedOff || targets.isEmpty()) return@download
                     options?.let { base ->
                         handedOff = true
+                        val targetIndexes = targets.mapTo(mutableSetOf()) { it.index }
+                        videoPicks.filterKeys { it !in targetIndexes }.values.forEach { it.read.cancel() }
                         val toYtDlp = targets.mapNotNull { videoPicks[it.index] }
                         val job = postVideos?.takeIf { toYtDlp.isNotEmpty() }?.let { v ->
                             v.links.download(toYtDlp, saveDirs, v.onMissed)
@@ -319,7 +327,7 @@ internal fun GalleryPostSheet(
                     )
                 } else {
                     Text(
-                        if (selecting) pluralStringResource(R.plurals.batch_selected, selected.size, selected.size)
+                        if (selecting) pluralStringResource(R.plurals.batch_selected, visibleSelection.size, visibleSelection.size)
                         else pluralStringResource(R.plurals.gallery_items, ofKind.size, ofKind.size),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
@@ -369,7 +377,7 @@ internal fun GalleryPostSheet(
                                 tone = MenuTone.Accent,
                                 onClick = {
                                     listMenuOpen = false
-                                    selected = ofKind.map { it.index }.toSet()
+                                    selected = shownIndexes
                                 }
                             )
                             DropdownMenuItem(
@@ -378,17 +386,20 @@ internal fun GalleryPostSheet(
                                 tone = MenuTone.Info,
                                 onClick = {
                                     listMenuOpen = false
-                                    selected = ofKind.map { it.index }.toSet() - selected
+                                    selected = shownIndexes - visibleSelection
                                 }
                             )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.batch_menu_remove_selected)) },
                                 icon = Icons.Filled.Delete,
                                 tone = MenuTone.Danger,
-                                enabled = selected.isNotEmpty(),
+                                enabled = visibleSelection.isNotEmpty(),
                                 onClick = {
                                     listMenuOpen = false
-                                    kept = kept.filter { it.index !in selected }
+                                    kept = kept.filter { it.index !in visibleSelection }
+                                    choices = choices - visibleSelection
+                                    videoPicks.filterKeys { it in visibleSelection }.values.forEach { it.read.cancel() }
+                                    videoPicks = videoPicks - visibleSelection
                                     endSelection()
                                 }
                             )
@@ -439,7 +450,7 @@ internal fun GalleryPostSheet(
                             typeIcon = if (item.isVideo) Icons.Filled.Videocam else Icons.Filled.Image,
                             typeDescription = stringResource(if (item.isVideo) R.string.gallery_video else R.string.gallery_image),
                             selectionMode = selecting,
-                            checked = item.index in selected,
+                            checked = item.index in visibleSelection,
                             onClick = { if (selecting) toggle(item) else open(item) },
                             onLongClick = {
                                 if (!selecting) selecting = true
