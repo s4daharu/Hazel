@@ -338,7 +338,8 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
             GalleryQueue.restore(app)
             val requests = if (posts !== listing || busy) null else GalleryResultSelection.requests(
                 GalleryResultSelection.available(
-                    GalleryResultSelection.results(posts), GalleryQueue.jobs.value, GalleryQueue.finished.value
+                    GalleryResultSelection.results(posts), GalleryQueue.jobs.value.map(GalleryQueue.Job::request),
+                    GalleryQueue.finished.value
                 ), selected, options
             )
             if (requests == null) onChanged() else GalleryQueue.addAll(app, requests)
@@ -526,9 +527,12 @@ fun GalleryScreen(
     }
     val listing = viewModel.posts
     val allResults = remember(listing) { GalleryResultSelection.results(listing) }
-    val available = remember(allResults, galleryJobs, galleryFinished) {
-        GalleryResultSelection.available(allResults, galleryJobs, galleryFinished)
+    // A running job's byte/file progress should not rerun eligibility across the full gallery.
+    val queued = remember(galleryJobs) { galleryJobs.map(GalleryQueue.Job::request) }
+    val available = remember(allResults, queued, galleryFinished) {
+        GalleryResultSelection.available(allResults, queued, galleryFinished)
     }
+    val statuses = remember(galleryJobs, galleryFinished) { GalleryQueue.StatusLookup(galleryJobs, galleryFinished) }
     val availableKeys = remember(available) { available.mapTo(mutableSetOf()) { it.key } }
     var picked by remember(listing) { mutableStateOf<Set<GalleryResultSelection.Key>?>(null) }
     var approval by remember(listing) { mutableStateOf<List<GalleryResultSelection.Result>?>(null) }
@@ -641,7 +645,7 @@ fun GalleryScreen(
                                         item = single,
                                         total = 1,
                                         section = post.section?.let { stringResource(it.label) },
-                                        status = GalleryQueue.statusOf(galleryJobs, galleryFinished, post, post.items.first()),
+                                        status = statuses.statusOf(post, single),
                                         onOpen = { openItem(i, 0) },
                                         onView = { viewing = i to 0 },
                                         onHold = { held = i to 0 }
@@ -664,7 +668,7 @@ fun GalleryScreen(
                                 GalleryCard(
                                     item = item,
                                     total = viewModel.items.size,
-                                    status = viewModel.post?.let { GalleryQueue.statusOf(galleryJobs, galleryFinished, it, item) },
+                                    status = viewModel.post?.let { statuses.statusOf(it, item) },
                                     onOpen = { openItem(currentPost, position) },
                                     onView = { viewing = currentPost to position },
                                     onHold = { held = currentPost to position }

@@ -360,15 +360,10 @@ fun DownloadScreen(
     // goes false the moment a pause stops the queue, which is how a paused set came to offer
     // the action that would start it over, alongside controls for dropping links out of a
     // queue that is still holding them.
-    val runInHand = state.isDownloading || state.batch.any {
-        it.state == BatchState.DOWNLOADING || it.state == BatchState.PAUSED
-    }
-
-    val pendingResults = remember(state.results, state.batch, savedUrls) {
-        state.results.filterNot { info ->
-            state.batch.any { item -> item.url == info.url && item.state == BatchState.DONE } ||
-                info.url in savedUrls
-        }
+    val batchIndex = remember(state.batch) { HomeBatchIndex(state.batch) }
+    val runInHand = state.isDownloading || batchIndex.hasRunningOrPaused
+    val pendingResults = remember(state.results, batchIndex, savedUrls) {
+        state.results.filterNot { it.url in batchIndex.doneUrls || it.url in savedUrls }
     }
 
     // The set action belongs to a set the user put together: several links pasted at once,
@@ -378,10 +373,9 @@ fun DownloadScreen(
     // saved. It offers what is not already in the queue, the whole set again once all of
     // it is saved, and the queue itself when every link is already in hand.
     val showDownloadAll = state.results.size > 1 && state.searchQuery.isBlank()
-    val inHandUrls = state.batch.filter {
-        it.state == BatchState.QUEUED || it.state == BatchState.DOWNLOADING || it.state == BatchState.PAUSED
-    }.mapTo(mutableSetOf()) { it.url }
-    val notInHand = pendingResults.filterNot { it.url in inHandUrls }
+    val notInHand = remember(pendingResults, batchIndex) {
+        pendingResults.filterNot { it.url in batchIndex.inHandUrls }
+    }
     val downloadAllResults = when {
         notInHand.isNotEmpty() -> notInHand
         runInHand -> emptyList()
@@ -613,7 +607,7 @@ fun DownloadScreen(
                             Spacer(modifier = Modifier.height(20.dp))
 
 
-                            val batchItem = state.batch.firstOrNull { it.url == info.url }
+                            val batchItem = batchIndex.firstByUrl[info.url]
                             // The item's own state says which card is running; the shared pointer
                             // only stands in for a link the run has no list entry for.
                             val isActive = state.isDownloading && when (batchItem) {

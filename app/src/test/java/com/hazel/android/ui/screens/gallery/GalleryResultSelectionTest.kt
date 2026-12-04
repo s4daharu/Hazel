@@ -3,7 +3,6 @@ package com.hazel.android.ui.screens.gallery
 import com.hazel.android.gallery.GalleryItem
 import com.hazel.android.gallery.GalleryOptions
 import com.hazel.android.gallery.GalleryPost
-import com.hazel.android.gallery.queue.GalleryQueue
 import com.hazel.android.gallery.queue.request
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -50,7 +49,7 @@ class GalleryResultSelectionTest {
     fun `queued and saved files make an approval stale without queuing the rest`() {
         val p = post("a", file(1, "queued"), file(2, "saved"), file(3, "retry"))
         val all = GalleryResultSelection.results(listOf(p))
-        val queued = GalleryQueue.Job(p.request(listOf(1), null))
+        val queued = p.request(listOf(1), null)
         val finished = listOf(p.request(listOf(2), null) to true, p.request(listOf(3), null) to false)
         val available = GalleryResultSelection.available(all, listOf(queued), finished)
         assertEquals(listOf(all[2]), available)
@@ -68,5 +67,19 @@ class GalleryResultSelectionTest {
         assertEquals(emptyList(), galleryPostTargets(kind, visible, true, setOf(2)))
         assertEquals(visible, galleryPostTargets(kind, visible, true, setOf(1, 2)))
         assertEquals(kind, galleryPostTargets(kind, visible, false, emptySet()))
+    }
+
+    @Test
+    fun `large gallery batch preserves exactly the photo and video chosen across posts`() {
+        val posts = (0 until 4000).map { n -> post("post-$n", file(1, "photo-$n"), file(2, "video-$n", "mp4")) }
+        val all = GalleryResultSelection.results(posts)
+        val queued = posts.filterIndexed { n, _ -> n % 2 == 0 }.map { it.request(listOf(1), null) }
+        val available = GalleryResultSelection.available(all, queued, emptyList())
+        assertEquals(6000, available.size)
+        val picked = setOf(all[2].key, all.last().key)
+        val out = assertNotNull(GalleryResultSelection.requests(available, picked, GalleryOptions()))
+        assertEquals(listOf(posts[1].source, posts.last().source), out.map { it.url })
+        assertEquals(listOf(listOf(1), listOf(2)), out.map { it.indexes })
+        assertNull(GalleryResultSelection.requests(available, emptySet(), GalleryOptions()))
     }
 }

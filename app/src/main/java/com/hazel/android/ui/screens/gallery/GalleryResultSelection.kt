@@ -4,7 +4,7 @@ import com.hazel.android.gallery.GalleryItem
 import com.hazel.android.gallery.GalleryOptions
 import com.hazel.android.gallery.GalleryPost
 import com.hazel.android.gallery.queue.GalleryDownloadRequest
-import com.hazel.android.gallery.queue.GalleryQueue
+import com.hazel.android.gallery.queue.GalleryCoverageIndex
 import com.hazel.android.gallery.queue.request
 
 /** A stable file target in the current Gallery listing, independent of card position. */
@@ -23,12 +23,14 @@ internal object GalleryResultSelection {
 
     fun available(
         results: List<Result>,
-        jobs: List<GalleryQueue.Job>,
+        queued: List<GalleryDownloadRequest>,
         finished: List<Pair<GalleryDownloadRequest, Boolean>>
-    ): List<Result> = results.filter { (_, post, item) ->
-        when (GalleryQueue.statusOf(jobs, finished, post, item)) {
-            null, GalleryQueue.ItemStatus.Failed -> true
-            else -> false
+    ): List<Result> {
+        if (results.isEmpty()) return results
+        val inHand = GalleryCoverageIndex(queued) { it }
+        val completed = GalleryCoverageIndex(finished) { it.first }
+        return results.filter { (_, post, item) ->
+            inHand.newest(post, item) == null && completed.newest(post, item)?.second != true
         }
     }
 

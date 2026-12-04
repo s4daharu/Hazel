@@ -2,6 +2,7 @@ package com.hazel.android.ui.screens.download.batch
 
 import com.hazel.android.download.MediaInfo
 import com.hazel.android.download.MediaProbe
+import com.hazel.android.ui.screens.download.HomeResultSelection
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -77,6 +78,25 @@ class BatchSelectionDownloadTest {
         assertEquals(links, state.results)
         state.selectAll()
         assertEquals(listOf(links[1].url, links[3].url), state.plans.map { it.info.url })
+    }
+
+    @Test
+    fun `playlist smoke selects none then reviews two and queues only the remaining pick`() {
+        val longList = List(5000) { i -> links.first().copy(url = "https://media.example/$i", title = "Song $i") }
+        val state = BatchDownloadState().apply { results = longList }
+        state.startSelection()
+        state.selectAll()
+        assertEquals(5000, state.selected.size)
+        state.clearSelection()
+        assertEquals(emptyList(), state.plans)
+        state.toggle(longList[137])
+        state.toggle(longList.last())
+        val reviewed = state.plans.map { it.info }
+        assertEquals(listOf(longList[137], longList.last()), reviewed)
+        val remaining = setOf(longList.last().url)
+        val fromReview = reviewed.filter { it.url in remaining }
+        assertEquals(listOf(longList.last()), HomeResultSelection.confirm(fromReview, remaining, MediaInfo::url))
+        assertEquals(null, HomeResultSelection.confirm(reviewed, remaining, MediaInfo::url))
     }
 
     @Test
