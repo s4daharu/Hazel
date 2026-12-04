@@ -24,6 +24,7 @@ import com.hazel.android.ui.components.rememberScrollShrink
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -71,7 +72,10 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -89,6 +93,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.derivedStateOf
@@ -121,6 +128,7 @@ import com.hazel.android.data.SaveDirs
 import com.hazel.android.data.SettingsRepository
 import com.hazel.android.download.BatchItem
 import com.hazel.android.download.BatchState
+import com.hazel.android.download.DownloadState
 import com.hazel.android.download.DownloadOptions
 import com.hazel.android.download.DownloadViewModel
 import com.hazel.android.download.MediaInfo
@@ -251,7 +259,14 @@ fun DownloadScreen(
         sheetVisible = false
         playerSession.playLarge(info.url)
     }
-    var batchSheetVisible by remember { mutableStateOf(false) }
+    var batchSheetVisible by remember(state.searchQuery, state.url) { mutableStateOf(false) }
+    // Null means normal browsing, not an empty multi-selection. Review has its own scope.
+    var pickedResults by remember(state.searchQuery, state.url) { mutableStateOf<Set<String>?>(null) }
+    var reviewUrls by remember(state.searchQuery, state.url) { mutableStateOf<Set<String>?>(null) }
+    fun closeBatchReview() {
+        batchSheetVisible = false
+        reviewUrls = null
+    }
 
     // Picking a destination, any folder or an SD card, with the grant persisted so the
     // same folder stays writable on later launches.
@@ -276,7 +291,8 @@ fun DownloadScreen(
     LaunchedEffect(state.isFetching) {
         if (state.isFetching) {
             sheetVisible = false
-            batchSheetVisible = false
+            closeBatchReview()
+            pickedResults = null
             wasFetching = true
         } else if (wasFetching) {
             wasFetching = false
@@ -370,6 +386,27 @@ fun DownloadScreen(
         notInHand.isNotEmpty() -> notInHand
         runInHand -> emptyList()
         else -> state.results
+    }
+
+    val selectableResults = remember(
+        state.results, state.batch, savedUrls, state.searchQuery, state.isFetching, state.isDownloading, activeUrl
+    ) { state.homeReviewCandidates(savedUrls) }
+    val selectableUrls = remember(selectableResults) { selectableResults.mapTo(mutableSetOf()) { it.url } }
+    val picked = pickedResults
+    val selectedTargets = remember(selectableResults, picked) {
+        HomeResultSelection.targets(selectableResults, picked.orEmpty(), MediaInfo::url)
+    }
+    val review = reviewUrls
+    val batchResults = if (review == null) downloadAllResults else
+        remember(selectableResults, review) {
+            HomeResultSelection.targets(selectableResults, review, MediaInfo::url)
+        }
+    LaunchedEffect(selectableUrls) {
+        pickedResults = pickedResults?.intersect(selectableUrls)
+    }
+    BackHandler(enabled = picked != null && !state.isFetching && !batchSheetVisible &&
+        !searchOpen && !sheetVisible && !playerFullscreen && heldInfo == null && propertiesEntry == null) {
+        pickedResults = null
     }
 
     var alreadyHave by remember { mutableStateOf<HistoryEntry?>(null) }
@@ -494,11 +531,48 @@ fun DownloadScreen(
                 fetching = if (state.isFetching && state.fetchDone >= 0) state.fetchDone to state.fetchCount else null,
                 onOpenSearch = {
                     cameFromShare = false
+                    pickedResults = null
                     searchOpen = true
                 },
                 onMenuOpen = { homeMenuOpen = true },
                 modifier = Modifier.padding(horizontal = 20.dp)
             )
+
+            if (!state.isFetching && (picked != null || selectableUrls.size > 1)) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                    if (picked == null) {
+                        TextButton(onClick = { pickedResults = emptySet() }, modifier = Modifier.align(Alignment.End)) {
+                            Text(stringResource(R.string.home_select_results))
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                pluralStringResource(R.plurals.batch_selected, selectedTargets.size, selectedTargets.size),
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                            TextButton(onClick = { pickedResults = null }) {
+                                Text(stringResource(R.string.batch_stop_selecting))
+                            }
+                        }
+                        Button(
+                            enabled = selectedTargets.isNotEmpty(),
+                            onClick = {
+                                if (selectedTargets.isNotEmpty()) {
+                                    reviewUrls = selectedTargets.mapTo(linkedSetOf()) { it.url }
+                                    batchSheetVisible = true
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(stringResource(R.string.home_review_selected_downloads))
+                        }
+                    }
+                }
+            }
 
             Spacer(modifier = Modifier.height(8.dp))
 
@@ -576,6 +650,10 @@ fun DownloadScreen(
                                 sheetVisible = true
                             }
 
+                            val pickingThisResult = !state.isFetching && picked != null && info.url in selectableUrls
+                            val toggleSelection = {
+                                pickedResults = pickedResults?.let { HomeResultSelection.toggle(it, info.url) }
+                            }
                             ArrivingCard(info.url, shrink) {
                                 MediaCard(
                                     info = info,
@@ -604,7 +682,9 @@ fun DownloadScreen(
                                     onPlayerTakenOver = { dock.toMini(info.url) },
                                     onOpenSheet = openSheet,
                                     onOpenQueue = onOpenQueue,
-                                    onHold = { heldInfo = info }
+                                    onHold = { heldInfo = info },
+                                    selectedForReview = if (pickingThisResult) info.url in picked.orEmpty() else null,
+                                    onToggleSelection = toggleSelection
                                 )
                             }
                         }
@@ -1027,8 +1107,8 @@ fun DownloadScreen(
 
     if (batchSheetVisible) {
         BatchDownloadSheet(
-            results = downloadAllResults,
-            sourceUrl = state.url,
+            results = batchResults,
+            sourceUrl = state.url.takeIf { review == null },
             options = options,
             onOptionsChange = {
                 scope.launch { SettingsRepository.setDownloadOptions(context, it) }
@@ -1039,14 +1119,43 @@ fun DownloadScreen(
             onResolveFormats = downloadViewModel::resolveFormats,
             readingUrls = formatsReading,
             onRefreshFormats = downloadViewModel::refreshFormats,
-            onRemove = downloadViewModel::removeResult,
-            onDownload = { plans ->
-                batchSheetVisible = false
-                downloadViewModel.startBatch(context, plans, options, saveDirs = saveDirs)
+            onRemove = { info ->
+                if (review == null) {
+                    downloadViewModel.removeResult(info)
+                } else {
+                    reviewUrls = reviewUrls?.minus(info.url)
+                    pickedResults = pickedResults?.minus(info.url)
+                }
             },
-            onDismiss = { batchSheetVisible = false }
+            onDownload = { plans ->
+                // A scoped review may lose eligible links while native queue state changes.
+                // Recheck before enqueueing and never substitute the whole result list.
+                val current = if (review == null) plans else {
+                    val latest = downloadViewModel.state.value
+                    val links = if (latest.searchQuery != state.searchQuery || latest.url != state.url) {
+                        emptySet()
+                    } else {
+                        HomeResultSelection.targets(latest.homeReviewCandidates(savedUrls), reviewUrls.orEmpty(), MediaInfo::url)
+                            .mapTo(mutableSetOf()) { it.url }
+                    }
+                    HomeResultSelection.targets(plans, links) { it.info.url }
+                }
+                if (current.isNotEmpty()) {
+                    closeBatchReview()
+                    pickedResults = null
+                    downloadViewModel.startBatch(context, current, options, saveDirs = saveDirs)
+                }
+            },
+            onDismiss = ::closeBatchReview
         )
     }
+}
+
+private fun DownloadState.homeReviewCandidates(savedUrls: Set<String>): List<MediaInfo> {
+    if (isFetching || searchQuery.isBlank()) return emptyList()
+    val unavailable = batch.filter { it.state != BatchState.FAILED }.mapTo(mutableSetOf()) { it.url }
+    if (isDownloading) active?.url?.let(unavailable::add)
+    return results.filterNot { it.url in unavailable || it.url in savedUrls }
 }
 
 /**
@@ -1285,7 +1394,9 @@ private fun MediaCard(
     onPlayerTakenOver: () -> Unit = {},
     onOpenSheet: () -> Unit,
     onOpenQueue: () -> Unit,
-    onHold: () -> Unit = {}
+    onHold: () -> Unit = {},
+    selectedForReview: Boolean? = null,
+    onToggleSelection: () -> Unit = {}
 ) {
     val isPaused = batchItem?.state == BatchState.PAUSED
     val isQueued = batchItem?.state == BatchState.QUEUED
@@ -1315,7 +1426,11 @@ private fun MediaCard(
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         onHold()
                     },
-                    onClick = if (inHand) onOpenQueue else onOpenSheet
+                    onClick = when {
+                        selectedForReview != null -> onToggleSelection
+                        inHand -> onOpenQueue
+                        else -> onOpenSheet
+                    }
                 )
         ) {
             // Under the picture, so it shows while it loads, when it fails and when there is none.
@@ -1372,7 +1487,7 @@ private fun MediaCard(
                     .padding(
                         start = 14.dp,
                         top = 12.dp,
-                        end = 14.dp
+                        end = if (selectedForReview == null) 14.dp else 64.dp
                     )
             ) {
                 Text(
@@ -1534,6 +1649,19 @@ private fun MediaCard(
                     onClose = onStopPlaying,
                     onDownload = onOpenSheet,
                     modifier = Modifier.fillMaxSize()
+                )
+            }
+            if (selectedForReview != null) {
+                val label = stringResource(R.string.home_select_result_title, info.title)
+                Checkbox(
+                    checked = selectedForReview,
+                    onCheckedChange = { onToggleSelection() },
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(4.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surface)
+                        .semantics { contentDescription = label }
                 )
             }
         }

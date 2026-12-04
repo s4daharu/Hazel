@@ -135,11 +135,10 @@ class BatchDownloadState {
         private set
 
     /**
-     * What an action bar change and the download apply to: the ticked links, or every link
-     * when nothing is ticked.
+     * Selection mode applies to the ticked links only. Exit the mode to act on the full list.
      */
     val targets: List<MediaInfo>
-        get() = if (selectionMode && selected.isNotEmpty()) results.filter { it.url in selected }
+        get() = if (selectionMode) results.filter { it.url in selected }
         else results
 
     /** The format a link will actually download with. */

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Home search results can be selected together and reviewed as a batch before downloading.
+
 ## [2.3.20] - 2026-12-03
 ### Added
 - Getting started opens with a Welcome step that picks the app language in a sheet on top.

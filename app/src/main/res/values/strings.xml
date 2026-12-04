@@ -119,6 +119,9 @@
     <string name="download_clear">Clear</string>
     <string name="download_incognito_title">You\'re incognito</string>
     <string name="download_incognito_body">Downloads are not added to your history and links are not remembered. The files themselves still save as usual.</string>
+    <string name="home_select_results">Select results</string>
+    <string name="home_select_result_title">Select %1$s</string>
+    <string name="home_review_selected_downloads">Review selected downloads</string>
     <string name="download_download_all">Download all</string>
     <string name="download_saved_aside">Your downloads are saved. Find them in the Downloads tab.</string>
     <string name="download_options">Download options</string>

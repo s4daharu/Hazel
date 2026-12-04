@@ -7,7 +7,7 @@ import kotlin.test.assertEquals
 
 /**
  * The playlist sheet once said "1 selected" and then downloaded every link in the list.
- * Download takes the ticked links, and the whole list only when none are ticked.
+ * Download takes the ticked links, and the whole list only outside selection mode.
  */
 class BatchSelectionDownloadTest {
 
@@ -26,11 +26,21 @@ class BatchSelectionDownloadTest {
     private fun state() = BatchDownloadState().apply { results = links }
 
     @Test
-    fun `nothing ticked downloads the whole list`() {
+    fun `normal batch review downloads the whole list`() {
         assertEquals(links.map { it.url }, state().plans.map { it.info.url })
     }
 
 
+
+    @Test
+    fun `unticking the last link does not download the whole list`() {
+        val state = state()
+        state.startSelection(links[0])
+        state.toggle(links[0])
+        assertEquals(emptyList(), state.plans)
+        state.endSelection()
+        assertEquals(links.map { it.url }, state.plans.map { it.info.url })
+    }
 
     @Test
     fun `inverting a selection downloads the other links`() {
