@@ -753,6 +753,7 @@
     <string name="batch_list_options">List options</string>
     <string name="batch_menu_select_links">Select links</string>
     <string name="batch_menu_select_all">Select all</string>
+    <string name="batch_menu_select_none">Select none</string>
     <string name="batch_menu_invert">Invert selection</string>
     <string name="batch_menu_remove_selected">Remove selected</string>
     <string name="batch_menu_done">Done</string>

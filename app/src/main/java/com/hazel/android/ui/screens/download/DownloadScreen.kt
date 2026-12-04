@@ -1,5 +1,6 @@
 package com.hazel.android.ui.screens.download
 
+import com.hazel.android.ui.components.ResultSelectionBar
 import com.hazel.android.ui.components.player.miniWidth
 import com.hazel.android.ui.components.player.PlayerPlace
 import com.hazel.android.ui.components.player.PlayerSession
@@ -72,7 +73,6 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.TextButton
@@ -540,39 +540,18 @@ fun DownloadScreen(
             )
 
             if (!state.isFetching && (picked != null || selectableUrls.isNotEmpty())) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-                    if (picked == null) {
-                        TextButton(onClick = { pickedResults = emptySet() }, modifier = Modifier.align(Alignment.End)) {
-                            Text(stringResource(R.string.home_select_results))
+                ResultSelectionBar(
+                    eligible = selectableUrls,
+                    picked = picked,
+                    onChange = { pickedResults = it },
+                    onReview = {
+                        if (selectedTargets.isNotEmpty()) {
+                            reviewUrls = selectedTargets.mapTo(linkedSetOf()) { it.url }
+                            batchSheetVisible = true
                         }
-                    } else {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                pluralStringResource(R.plurals.batch_selected, selectedTargets.size, selectedTargets.size),
-                                modifier = Modifier.weight(1f),
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                            TextButton(onClick = { pickedResults = null }) {
-                                Text(stringResource(R.string.batch_stop_selecting))
-                            }
-                        }
-                        Button(
-                            enabled = selectedTargets.isNotEmpty(),
-                            onClick = {
-                                if (selectedTargets.isNotEmpty()) {
-                                    reviewUrls = selectedTargets.mapTo(linkedSetOf()) { it.url }
-                                    batchSheetVisible = true
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(stringResource(R.string.home_review_selected_downloads))
-                        }
-                    }
-                }
+                    },
+                    modifier = Modifier.padding(horizontal = 20.dp)
+                )
             }
 
             Spacer(modifier = Modifier.height(8.dp))

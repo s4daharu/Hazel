@@ -11,6 +11,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
+import com.hazel.android.ui.components.ResultSelectionBar
 import com.hazel.android.ui.components.gridItems
 import com.hazel.android.ui.components.gridColumns
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -558,33 +559,13 @@ fun GalleryScreen(
                 modifier = Modifier.padding(horizontal = 20.dp)
             )
             if (!viewModel.busy && (isSelecting || (allResults.size > 1 && available.isNotEmpty()))) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-                    if (!isSelecting) {
-                        TextButton(
-                            onClick = { picked = emptySet() },
-                            modifier = Modifier.align(Alignment.End)
-                        ) { Text(stringResource(R.string.home_select_results)) }
-                    } else {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                pluralStringResource(R.plurals.batch_selected, selected.size, selected.size),
-                                modifier = Modifier.weight(1f),
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                            TextButton(onClick = { picked = null }) {
-                                Text(stringResource(R.string.batch_stop_selecting))
-                            }
-                        }
-                        Button(
-                            enabled = selected.isNotEmpty(),
-                            onClick = { if (selected.isNotEmpty()) approval = selected },
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text(stringResource(R.string.home_review_selected_downloads)) }
-                    }
-                }
+                ResultSelectionBar(
+                    eligible = availableKeys,
+                    picked = picked,
+                    onChange = { picked = it },
+                    onReview = { if (selected.isNotEmpty()) approval = selected },
+                    modifier = Modifier.padding(horizontal = 20.dp)
+                )
             }
             Spacer(modifier = Modifier.height(12.dp))
 
