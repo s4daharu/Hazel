@@ -6,6 +6,7 @@ import com.hazel.android.data.SearchHistoryKind
 import com.hazel.android.data.SearchHistoryRepository
 import com.hazel.android.HazelApp
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
@@ -32,15 +33,18 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -62,6 +66,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -320,6 +325,25 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
     }
 
 
+    /** Resolve the exact approved set against the restored queue before handing it off. */
+    internal fun downloadSelected(
+        listing: List<GalleryPost>,
+        selected: Set<GalleryResultSelection.Key>,
+        options: GalleryOptions,
+        onChanged: () -> Unit
+    ) {
+        viewModelScope.launch {
+            val app = getApplication<Application>()
+            GalleryQueue.restore(app)
+            val requests = if (posts !== listing || busy) null else GalleryResultSelection.requests(
+                GalleryResultSelection.available(
+                    GalleryResultSelection.results(posts), GalleryQueue.jobs.value, GalleryQueue.finished.value
+                ), selected, options
+            )
+            if (requests == null) onChanged() else GalleryQueue.addAll(app, requests)
+        }
+    }
+
     /** Saves what was asked to the shared search history up front, so a read that fails is still there. */
     private fun recordInHistory(request: GalleryRequest) {
         val app = getApplication<Application>()
@@ -499,6 +523,24 @@ fun GalleryScreen(
             viewModel.videosMissedShown()
         }
     }
+    val listing = viewModel.posts
+    val allResults = remember(listing) { GalleryResultSelection.results(listing) }
+    val available = remember(allResults, galleryJobs, galleryFinished) {
+        GalleryResultSelection.available(allResults, galleryJobs, galleryFinished)
+    }
+    val availableKeys = remember(available) { available.mapTo(mutableSetOf()) { it.key } }
+    var picked by remember(listing) { mutableStateOf<Set<GalleryResultSelection.Key>?>(null) }
+    var approval by remember(listing) { mutableStateOf<List<GalleryResultSelection.Result>?>(null) }
+    val isSelecting = picked != null && !viewModel.busy
+    val selected = remember(available, picked) { available.filter { it.key in picked.orEmpty() } }
+    val changedMessage = stringResource(R.string.home_review_selection_changed)
+    LaunchedEffect(availableKeys, viewModel.busy) {
+        picked = if (viewModel.busy) null else picked?.intersect(availableKeys)
+        if (viewModel.busy) approval = null
+    }
+    BackHandler(enabled = isSelecting && approval == null && !searchOpen && !menuOpen) {
+        picked = null
+    }
     val links = viewModel.linkCount
     val reading by GalleryReading.progress.collectAsState()
     Box(modifier = Modifier.fillMaxSize()) {
@@ -507,11 +549,43 @@ fun GalleryScreen(
             UrlSearchBar(
                 url = if (links > 1) pluralStringResource(R.plurals.batch_links, links, links) else viewModel.query,
                 fetching = reading?.let { it.read to it.total },
-                onOpenSearch = { searchOpen = true },
+                onOpenSearch = {
+                    picked = null
+                    searchOpen = true
+                },
                 shineProgress = searchBarShine.value,
                 onMenuOpen = { menuOpen = true },
                 modifier = Modifier.padding(horizontal = 20.dp)
             )
+            if (!viewModel.busy && (isSelecting || (allResults.size > 1 && available.isNotEmpty()))) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                    if (!isSelecting) {
+                        TextButton(
+                            onClick = { picked = emptySet() },
+                            modifier = Modifier.align(Alignment.End)
+                        ) { Text(stringResource(R.string.home_select_results)) }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                pluralStringResource(R.plurals.batch_selected, selected.size, selected.size),
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                            TextButton(onClick = { picked = null }) {
+                                Text(stringResource(R.string.batch_stop_selecting))
+                            }
+                        }
+                        Button(
+                            enabled = selected.isNotEmpty(),
+                            onClick = { if (selected.isNotEmpty()) approval = selected },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(stringResource(R.string.home_review_selected_downloads)) }
+                    }
+                }
+            }
             Spacer(modifier = Modifier.height(12.dp))
 
             val shrink = rememberScrollShrink()
@@ -547,7 +621,25 @@ fun GalleryScreen(
                     contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 96.dp),
                     verticalArrangement = Arrangement.spacedBy(SkeletonSpacing)
                 ) {
-                    if (viewModel.showsList) {
+                    if (isSelecting) {
+                        if (available.isEmpty()) {
+                            item { Text(stringResource(R.string.gallery_selection_empty)) }
+                        }
+                        gridItems(available, columns, SkeletonSpacing, key = { "selected:${it.key.index ?: 0}:${it.key.source}" }) { result ->
+                            GalleryCard(
+                                item = result.item,
+                                total = result.post.items.size,
+                                section = result.post.section?.let { stringResource(it.label) },
+                                selectedForReview = result.key in picked.orEmpty(),
+                                onOpen = {
+                                    picked = picked?.let { set ->
+                                        if (result.key in set) set - result.key else set + result.key
+                                    }
+                                },
+                                onView = {}
+                            )
+                        }
+                    } else if (viewModel.showsList) {
                         viewModel.signInSections.forEach { section ->
                             item(key = "signin-${section.name}") {
                                 SectionLabel(stringResource(section.label))
@@ -612,7 +704,7 @@ fun GalleryScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             AnimatedVisibility(
-                visible = clipStamp != null && clipStamp != usedClipStamp && !viewModel.busy,
+                visible = clipStamp != null && clipStamp != usedClipStamp && !viewModel.busy && !isSelecting,
                 enter = scaleIn() + fadeIn(),
                 exit = scaleOut() + fadeOut()
             ) {
@@ -634,7 +726,7 @@ fun GalleryScreen(
                     }
                 )
             }
-            if (viewModel.offersDownloadAll && !viewModel.busy) {
+            if (viewModel.offersDownloadAll && !viewModel.busy && !isSelecting) {
                 DownloadAllButton(onClick = { openPost(currentPost.takeIf { it >= 0 }) })
             }
         }
@@ -643,6 +735,53 @@ fun GalleryScreen(
             Modifier
                 .align(Alignment.BottomCenter)
                 .padding(start = 20.dp, end = 20.dp, bottom = 104.dp)
+        )
+    }
+
+    approval?.let { approved ->
+        val galleryOptions by rememberGalleryOptions()
+        AlertDialog(
+            onDismissRequest = { approval = null },
+            title = { Text(stringResource(R.string.home_review_selected_downloads)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(pluralStringResource(R.plurals.gallery_items, approved.size, approved.size))
+                    Text(stringResource(R.string.gallery_use_saved_options))
+                    LazyColumn(
+                        modifier = Modifier.heightIn(max = 230.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(approved) { result ->
+                            val item = result.item
+                            val title = item.title.ifBlank {
+                                stringResource(if (item.isVideo) R.string.gallery_video else R.string.gallery_image)
+                            }
+                            Text(
+                                stringResource(R.string.gallery_review_file, item.index, title),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = galleryOptions != null,
+                    onClick = {
+                        val options = galleryOptions ?: return@Button
+                        val agreed = approval ?: return@Button
+                        approval = null
+                        viewModel.downloadSelected(listing, agreed.mapTo(mutableSetOf()) { it.key }, options) {
+                            statusToast.show(changedMessage, ok = false)
+                        }
+                        picked = null
+                    }
+                ) { Text(stringResource(R.string.gallery_queue_selected)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { approval = null }) { Text(stringResource(R.string.options_text_input_cancel)) }
+            }
         )
     }
 

@@ -539,7 +539,7 @@ fun DownloadScreen(
                 modifier = Modifier.padding(horizontal = 20.dp)
             )
 
-            if (!state.isFetching && (picked != null || selectableUrls.size > 1)) {
+            if (!state.isFetching && (picked != null || selectableUrls.isNotEmpty())) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
                     if (picked == null) {
                         TextButton(onClick = { pickedResults = emptySet() }, modifier = Modifier.align(Alignment.End)) {
@@ -903,7 +903,7 @@ fun DownloadScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             androidx.compose.animation.AnimatedVisibility(
-                visible = showPaste,
+                visible = showPaste && picked == null,
                 enter = scaleIn() + fadeIn(),
                 exit = scaleOut() + fadeOut()
             ) {
@@ -918,7 +918,7 @@ fun DownloadScreen(
 
             // One action for the whole set, which is the point of collecting links together.
             // Search results are left out: see [showDownloadAll].
-            if (showDownloadAll) {
+            if (showDownloadAll && picked == null) {
                 DownloadAllButton(
                     onClick = {
                         if (downloadAllResults.isEmpty()) onOpenQueue() else batchSheetVisible = true
@@ -1157,8 +1157,8 @@ fun DownloadScreen(
     }
 }
 
-private fun DownloadState.homeReviewCandidates(savedUrls: Set<String>): List<MediaInfo> {
-    if (isFetching || searchQuery.isBlank()) return emptyList()
+internal fun DownloadState.homeReviewCandidates(savedUrls: Set<String>): List<MediaInfo> {
+    if (isFetching || results.size < 2) return emptyList()
     val unavailable = batch.filter { it.state != BatchState.FAILED }.mapTo(mutableSetOf()) { it.url }
     if (isDownloading) active?.url?.let(unavailable::add)
     return HomeResultSelection.available(results, unavailable + savedUrls, MediaInfo::url)

@@ -3,6 +3,7 @@ package com.hazel.android.ui.screens.gallery
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
@@ -33,6 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -58,7 +61,8 @@ fun GalleryCard(
     onOpen: () -> Unit,
     onView: () -> Unit,
     modifier: Modifier = Modifier,
-    onHold: (() -> Unit)? = null
+    onHold: (() -> Unit)? = null,
+    selectedForReview: Boolean? = null
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -70,7 +74,10 @@ fun GalleryCard(
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f)
                 .background(MaterialTheme.colorScheme.surfaceVariant)
-                .combinedClickable(onLongClick = onHold, onClick = onOpen)
+                .then(
+                    if (selectedForReview == null) Modifier.combinedClickable(onLongClick = onHold, onClick = onOpen)
+                    else Modifier.toggleable(value = selectedForReview, role = Role.Checkbox) { onOpen() }
+                )
         ) {
             ArtworkPlaceholder(Modifier.matchParentSize())
             item.thumbnail?.let { thumbnail ->
@@ -151,21 +158,35 @@ fun GalleryCard(
                     else -> Unit
                 }
             }
-            val action = stringResource(if (item.isVideo) R.string.player_play else R.string.gallery_view)
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(10.dp)
-                    .size(44.dp)
-                    .clip(MaterialShapes.Cookie6Sided.toShape())
-                    .background(MaterialTheme.colorScheme.primary)
-                    .clickable(onClickLabel = action, onClick = onView),
-                contentAlignment = Alignment.Center
-            ) {
-                if (item.isVideo) {
-                    Icon(Icons.Filled.PlayArrow, contentDescription = action, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(24.dp))
-                } else {
-                    Icon(painterResource(R.drawable.ic_fullscreen_item), contentDescription = action, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(22.dp))
+            if (selectedForReview != null) {
+                Surface(
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp),
+                    shape = MaterialShapes.Cookie6Sided.toShape(),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh
+                ) {
+                    Checkbox(
+                        checked = selectedForReview,
+                        onCheckedChange = null,
+                        modifier = Modifier.size(44.dp)
+                    )
+                }
+            } else {
+                val action = stringResource(if (item.isVideo) R.string.player_play else R.string.gallery_view)
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(10.dp)
+                        .size(44.dp)
+                        .clip(MaterialShapes.Cookie6Sided.toShape())
+                        .background(MaterialTheme.colorScheme.primary)
+                        .clickable(onClickLabel = action, onClick = onView),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (item.isVideo) {
+                        Icon(Icons.Filled.PlayArrow, contentDescription = action, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(24.dp))
+                    } else {
+                        Icon(painterResource(R.drawable.ic_fullscreen_item), contentDescription = action, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(22.dp))
+                    }
                 }
             }
         }
