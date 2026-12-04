@@ -68,20 +68,23 @@ object GalleryQueue {
         _finished.update { (it + (request to saved)).takeLast(FINISHED_KEPT) }
     }
 
-    /** The newest state of [item] of [post] across [jobs] and [finished]; null when never queued. */
-    fun statusOf(
+    /** One shared status lookup for all visible cards. Active jobs take precedence over completed ones. */
+    internal class StatusLookup(
         jobs: List<Job>,
-        finished: List<Pair<GalleryDownloadRequest, Boolean>>,
-        post: GalleryPost,
-        item: GalleryItem
-    ): ItemStatus? {
-        jobs.lastOrNull { it.request.covers(post, item) }?.let { job ->
-            if (job.state == State.WAITING) return ItemStatus.Waiting
-            val total = job.request.files?.size ?: job.request.indexes?.size ?: 0
-            return ItemStatus.Running(if (total > 0) (job.fetched.toFloat() / total).coerceAtMost(1f) else null)
+        finished: List<Pair<GalleryDownloadRequest, Boolean>>
+    ) {
+        private val active = GalleryCoverageIndex(jobs, Job::request)
+        private val completed = GalleryCoverageIndex(finished) { it.first }
+
+        fun statusOf(post: GalleryPost, item: GalleryItem): ItemStatus? {
+            active.newest(post, item)?.let { job ->
+                if (job.state == State.WAITING) return ItemStatus.Waiting
+                val total = job.request.files?.size ?: job.request.indexes?.size ?: 0
+                return ItemStatus.Running(if (total > 0) (job.fetched.toFloat() / total).coerceAtMost(1f) else null)
+            }
+            val (_, saved) = completed.newest(post, item) ?: return null
+            return if (saved) ItemStatus.Saved else ItemStatus.Failed
         }
-        val (_, saved) = finished.lastOrNull { it.first.covers(post, item) } ?: return null
-        return if (saved) ItemStatus.Saved else ItemStatus.Failed
     }
 
     private const val TAG = "HazelGallery"
